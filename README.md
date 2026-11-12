@@ -1,3 +1,5 @@
+English | [Русский](README.ru.md)
+
 <h1 align="center">Poisson Odds</h1>
 
 <p align="center">
