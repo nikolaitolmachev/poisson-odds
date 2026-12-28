@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "poisson-odds"
-version = "0.2.0"
+version = "0.3.0"
 authors = [
     {name = "Nikolai Tolmachev", email = "nikolai.tolmachev@gmail.com"}
 ]
-description = "Poisson Odds — a Python library for calculating sports betting probabilities and fair odds using the Poisson distribution based on team qualities."
+description = "Poisson Odds - a Python library for calculating sports betting probabilities and fair odds using the Poisson distribution based on team qualities."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"

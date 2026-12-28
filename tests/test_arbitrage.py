@@ -1,39 +1,67 @@
-"""Test the absence of arbitrage in moneyline, totals, and handicaps."""
+"""Test two-sided absence of arbitrage in moneyline, totals, and handicaps."""
 
 import unittest
+from collections.abc import Callable
 
+from poisson_odds.bookmaker_handicap import BookmakerHandicap
+from poisson_odds.bookmaker_total import BookmakerTotal
 from poisson_odds.poisson import Poisson
+from poisson_odds.settlement import SettlementProbabilities
+
+from tests.market_helpers import expected_profit, market_sides
 
 
 class TestPoissonArbitrage(unittest.TestCase):
-    def setUp(self):
-        self.model = Poisson(quality_team_a=1.15, quality_team_b=1.88)
+    TOLERANCE = 2e-3  # accounts for 3-decimal odds rounding
 
-    def test_no_arbitrage_in_moneyline(self):
-        """Checks that there is no arbitrage situation in moneyline, that is,
-        the sum of the inverse probabilities is less than or equal to 1."""
-        prob_team_a = round(1 / self.model.moneyline.odds_home, 2)
-        prob_team_b = round(1 / self.model.moneyline.odds_away, 2)
-        prob_draw = round(1 / self.model.moneyline.odds_draw, 2)
-        self.assertLessEqual(prob_team_a + prob_team_b + prob_draw, 1.0)
+    def _check_market(
+        self,
+        lines: dict[float, BookmakerHandicap | BookmakerTotal],
+        settlement_for: Callable[[float, str], SettlementProbabilities],
+    ) -> None:
+        for line, entry in lines.items():
+            sides = market_sides(entry)
+            with self.subTest(line=line):
+                booksum = sum(1 / odds for _, odds in sides)
+                self.assertAlmostEqual(booksum, 1.0, delta=self.TOLERANCE)
+                for selection, odds in sides:
+                    settlement = settlement_for(line, selection)
+                    self.assertAlmostEqual(
+                        expected_profit(settlement, odds),
+                        0.0,
+                        delta=self.TOLERANCE,
+                    )
 
-    def test_no_arbitrage_in_totals(self):
-        """Checks that there is no arbitrage situation in totals, that is,
-        the sum of the inverse probabilities is less than or equal to 1."""
-        totals = [value for key, value in self.model.calculate_total_odds_by_poisson().items()]
-        for total in totals:
-            prob_over = round(1 / total.odds_over, 2)
-            prob_under = round(1 / total.odds_under, 2)
-            self.assertLessEqual(prob_over + prob_under, 1.0)
+    def test_no_arbitrage_in_moneyline(self) -> None:
+        """The moneyline booksum equals 1 up to the odds rounding."""
+        for home, away in ((1.15, 1.88), (3.2, 3.2), (8.0, 1.0)):
+            with self.subTest(home=home, away=away):
+                odds = Poisson(home, away).moneyline
+                booksum = (
+                    1 / odds.odds_home + 1 / odds.odds_draw
+                    + 1 / odds.odds_away
+                )
+                self.assertAlmostEqual(booksum, 1.0, delta=self.TOLERANCE)
 
-    def test_no_arbitrage_in_handicaps(self):
-        """Checks that there is no arbitrage situation in handicaps, that is,
-        the sum of the inverse probabilities is less than or equal to 1."""
-        handicaps = [value for key, value in self.model.calculate_handicap_odds_by_poisson().items()]
-        for handi in handicaps:
-            prob_home = round(1 / handi.odds_home, 2)
-            prob_away = round(1 / handi.odds_away, 2)
-            self.assertLessEqual(prob_home + prob_away, 1.0)
+    def test_no_arbitrage_in_totals(self) -> None:
+        """Totals booksum equals 1 up to rounding and EV is zero."""
+        for home, away in ((1.15, 1.88), (3.2, 3.2), (8.0, 1.0)):
+            with self.subTest(home=home, away=away):
+                model = Poisson(home, away)
+                self._check_market(
+                    model.calculate_total_odds_by_poisson(),
+                    model.calculate_total_settlement_probabilities,
+                )
+
+    def test_no_arbitrage_in_handicaps(self) -> None:
+        """Handicap booksum equals 1 up to rounding and EV is zero."""
+        for home, away in ((1.15, 1.88), (3.2, 3.2), (8.0, 1.0)):
+            with self.subTest(home=home, away=away):
+                model = Poisson(home, away)
+                self._check_market(
+                    model.calculate_handicap_odds_by_poisson(),
+                    model.calculate_handicap_settlement_probabilities,
+                )
 
 
 if __name__ == '__main__':

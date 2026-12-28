@@ -5,6 +5,7 @@ from .bookmaker_moneyline import BookmakerMoneyline
 from .bookmaker_total import BookmakerTotal
 from .poisson import Poisson
 from .probability import Probability
+from .settlement import SettlementProbabilities
 
 __all__ = [
     "BookmakerHandicap",
@@ -12,4 +13,5 @@ __all__ = [
     "BookmakerTotal",
     "Poisson",
     "Probability",
+    "SettlementProbabilities",
 ]
